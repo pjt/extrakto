@@ -53,7 +53,34 @@ DEFAULT_OPTIONS = {
 }
 
 
+_OPTION_CACHE = None
+_BATCH_OPTIONS = list(DEFAULT_OPTIONS) + [
+    "@extrakto_clip_tool_run",
+    "@extrakto_clip_mode_order",
+]
+
+
+def _load_options():
+    # local patch: fetch all options in a single tmux call instead of ~25
+    global _OPTION_CACHE
+    _OPTION_CACHE = {}
+    sep = "\x1f"
+    try:
+        out = subprocess.check_output(
+            ["tmux", "display-message", "-p", sep.join("#{%s}" % o for o in _BATCH_OPTIONS)]
+        ).decode("utf-8")
+        values = out.rstrip("\n").split(sep)
+        if len(values) == len(_BATCH_OPTIONS):
+            _OPTION_CACHE = {o: v.strip() for o, v in zip(_BATCH_OPTIONS, values)}
+    except subprocess.CalledProcessError:
+        pass
+
+
 def get_option_only(option):
+    if _OPTION_CACHE is None:
+        _load_options()
+    if option in _OPTION_CACHE:
+        return _OPTION_CACHE[option]
     return (
         subprocess.check_output(["tmux", "show-option", "-gqv", option])
         .decode("utf-8")
