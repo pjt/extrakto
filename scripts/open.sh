@@ -5,11 +5,19 @@ script_dir=$(
 	cd "$script_dir"
 	pwd
 )
-. "$script_dir/helpers.sh"
 extrakto="$script_dir/../extrakto_plugin.py"
 
 pane_id=$1
-split_direction=$(get_option "@extrakto_split_direction" "a")
+
+# read all options in one tmux call (fields separated by \037) instead of one per option
+us=$(printf '\037')
+IFS="$us" read -r split_direction split_size popup_size popup_position <<OPTS
+$(tmux display-message -p "#{@extrakto_split_direction}${us}#{@extrakto_split_size}${us}#{@extrakto_popup_size}${us}#{@extrakto_popup_position}")
+OPTS
+split_direction=${split_direction:-a}
+split_size=${split_size:-7}
+popup_size=${popup_size:-90%}
+popup_position=${popup_position:-C}
 
 if [ "$split_direction" = "a" ]; then
 	if [ -n "$(tmux list-commands popup 2>/dev/null)" ]; then
@@ -26,13 +34,11 @@ if [ -n "$2" ]; then
 fi
 
 if [ "$split_direction" = "p" ]; then
-	popup_size=$(get_option "@extrakto_popup_size" "90%")
-	popup_width=$(echo $popup_size | cut -d',' -f1)
-	popup_height=$(echo $popup_size | cut -d',' -f2)
+	popup_width=${popup_size%%,*}
+	popup_height=${popup_size#*,}
 
-	popup_position=$(get_option "@extrakto_popup_position" "C")
-	popup_x=$(echo $popup_position | cut -d',' -f1)
-	popup_y=$(echo $popup_position | cut -d',' -f2)
+	popup_x=${popup_position%%,*}
+	popup_y=${popup_position#*,}
 
 	rc=129
 	while [ $rc -eq 129 ]; do
@@ -47,9 +53,11 @@ if [ "$split_direction" = "p" ]; then
 	done
 	exit $rc
 else
-	split_size=$(get_option "@extrakto_split_size" 7)
+	# set remain-on-exit on the new pane in the same tmux call, rather than
+	# spawning another tmux inside the pane before the plugin starts
 	tmux split-window \
 		-${split_direction} \
 		$extra_options \
-		-l ${split_size} "tmux setw remain-on-exit off; ${extrakto} ${pane_id} split"
+		-l ${split_size} "${extrakto} ${pane_id} split" \; \
+		set-option -p remain-on-exit off
 fi

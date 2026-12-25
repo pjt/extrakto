@@ -57,6 +57,7 @@ _OPTION_CACHE = None
 _BATCH_OPTIONS = list(DEFAULT_OPTIONS) + [
     "@extrakto_clip_tool_run",
     "@extrakto_clip_mode_order",
+    "@extrakto_editor",
 ]
 
 
@@ -211,7 +212,8 @@ class ExtraktoPlugin:
 
         if launch_mode != "popup":
             # check terminal size, zoom pane if too small
-            lines = int(subprocess.check_output("tput lines", shell=True))
+            # get_terminal_size avoids spawning `tput` (~60ms with tmux-256color)
+            lines = shutil.get_terminal_size().lines
             if lines < 7:
                 subprocess.run("tmux resize-pane -Z", shell=True)
 
